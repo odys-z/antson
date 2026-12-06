@@ -5,7 +5,7 @@ from typing import Optional, List, Tuple, Union
 from urllib.parse import urlparse
 import re
 
-from anson.io.odysz.common import LangExt
+from anson.io.odysz.common import LangExt, Utils
 from anson.io.odysz.utils import Regexs
 
 from anson.io.odysz.anson import JsonOpt, Anson
@@ -251,15 +251,24 @@ class JServUrl(Anson):
         self.subpaths = subpaths or []
         self.jservtime = '1911-10-10'
 
+        # subpaths: the path after the protocol root, which is jprotocol's, never repeated here
         if jservurl:
             parts = Regexs.get_http_parts(jservurl)
+            if parts is None:
+                raise ValueError(f'Not a jserv url: {jservurl}')
             self.https = parts[1]
             self.ip = parts[2]
             self.port = parts[3]
-            self.subpaths = parts[4]
-
-        if not LangExt.isNull(self.subpaths):
-            self.jprotocol = JProtocol(protocol_id=self.subpaths[0])
+            # The url's first segment is its root, never kept in subpaths, as in Java's
+            # JServUrl.jserv(url, timestamp): a protocol given is the root, otherwise the url's.
+            paths = [p for p in (parts[4] or []) if not LangExt.isblank(p)]
+            if len(paths) > 0:
+                if jprotocol is None and LangExt.isblank(protocolroot):
+                    self.jprotocol = JProtocol(protocol_id=paths[0])
+                elif paths[0] != self.jprotocol.protocolpath:
+                    Utils.warn('JServUrl: the root of {}, {}, is not the protocol\'s, {}.',
+                               jservurl, paths[0], self.jprotocol.protocolpath)
+            self.subpaths = paths[1:]
 
     def __str__(self):
         scheme = "https" if self.https else "http"
@@ -273,11 +282,12 @@ class JServUrl(Anson):
     @staticmethod
     def asJserv(jserv: str):
         parts = urlparse(jserv)
-        jurl = JServUrl(https=parts.scheme == 'https',
-                        ip=parts.hostname, port=parts.port,
-                        subpaths= None if LangExt.len(parts.path) == 0 else \
-                            re.sub('^/*', '', parts.path).split('/')[1:])
-        return jurl
+        https = parts.scheme == 'https'
+        paths = [p for p in parts.path.split('/') if not LangExt.isblank(p)]
+        return JServUrl(https=https,
+                        ip=parts.hostname, port=parts.port or (443 if https else 80),
+                        protocolroot=paths[0] if len(paths) > 0 else '',
+                        subpaths=paths[1:])
     
     @staticmethod
     def valid(jserv: str, rootpath: str = None):

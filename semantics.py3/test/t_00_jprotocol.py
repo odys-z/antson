@@ -3,7 +3,7 @@ import unittest
 
 from anson.io.odysz.utils import Regexs
 
-from src.semanticshare.io.odysz.semantic.jprotocol import MsgCode, JServUrl
+from src.semanticshare.io.odysz.semantic.jprotocol import MsgCode, JServUrl, JProtocol
 
 from anson.io.odysz.anson import Anson
 
@@ -95,10 +95,26 @@ class JservTest(unittest.TestCase):
             self.fail(e)
 
         jserv = JServUrl(https= False, iport ="youtub.com:1984", protocolroot = "registry-central")
-        self.assertEquals('http://youtub.com:1984/registry-central', jserv.jserv())
+        self.assertEqual('http://youtub.com:1984/registry-central', jserv.jserv())
 
         jserw = JServUrl(jservurl='12.34.56.78:901/central-alpha')
-        self.assertEquals('http://12.34.56.78:901/central-alpha', jserw.jserv())
+        self.assertEqual('http://12.34.56.78:901/central-alpha', jserw.jserv())
+        self.assertEqual('central-alpha', jserw.jprotocol.protocolpath)
+
+        # the url's root and the path after it
+        self.assertEqual('https://h:8443/jserv-album/a/b',
+                         JServUrl(jservurl='https://h:8443/jserv-album/a/b').jserv())
+
+        # no path: the jprotocol given, as synode.py's installer does
+        self.assertEqual('http://localhost:80/jserv-album',
+                         JServUrl(jservurl='http://localhost', jprotocol=JProtocol('jserv-album')).jserv())
+
+        # a protocol given is the root, as Java's; a url of another root is warned
+        self.assertEqual('http://h:1/jserv-album/a',
+                         JServUrl(jservurl='http://h:1/other/a', jprotocol=JProtocol('jserv-album')).jserv())
+
+        self.assertEqual('http://h:1/root/a', JServUrl.asJserv('http://h:1/root/a').jserv())
+        self.assertEqual('http://h:80/root', JServUrl.asJserv('http://h/root').jserv())
 
 if __name__ == '__main__':
     unittest.main()
