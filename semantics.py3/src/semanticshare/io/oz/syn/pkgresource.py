@@ -64,6 +64,17 @@ class ConfigPicks:
     no version knows now, can't fail it. A picked value is not taken if the template's value is of
     another kind (object, list, text, number, bool), nor a null over the template's value.
 
+    Since 0.6.28, a key in brackets is one key, taken whole, dots included, e.g. a map's key; and
+    {field} in brackets is the installed file's value of the field, so a value can be moved into a
+    map keyed by another value, in a field or in its names:
+
+        "desktop/settings/app-settings.json": {
+          "domains[{domain}].profile.device.id": ["device"]}
+
+    takes the installed device into domains, under the installed domain's value. The keys are
+    separated before the placeholders are filled, so a value with dots is still one key. A field
+    or name with a placeholder of no value, or a blank one, is not picked, and listed as not taken.
+
     @since semantics.py3 0.6.20
     '''
 
@@ -71,7 +82,7 @@ class ConfigPicks:
     def check(picks: dict):
         '''
         :param picks: a manifest's config_picks
-        :raise ValueError: not {path: {field: [names]}}
+        :raise ValueError: not {path: {field: [names]}}, or a field or name not a path of keys
         '''
         if not isinstance(picks, dict):
             raise ValueError('config_picks must be an object, {file path: {field: [its names]}}')
@@ -80,22 +91,105 @@ class ConfigPicks:
                     isinstance(f, str) and isinstance(ns, list) and ns and all(isinstance(n, str) and n for n in ns)
                     for f, ns in fields.items()):
                 raise ValueError(f'config_picks, {path}: must be an object, {{field: [its names, the newest first]}}')
+            for f, ns in fields.items():
+                for k in [f] + ns:
+                    try:
+                        ConfigPicks.keys(k)
+                    except ValueError as e:
+                        raise ValueError(f'config_picks, {path}: {e}')
+
+    _placeholder = re.compile(r'\{([^{}]+)\}')
 
     @staticmethod
-    def get(obj, path: str) -> Tuple[bool, Any]:
+    def keys(path: str) -> List[Tuple[str, bool]]:
         '''
-        :return: (found, value) of a field, a path of keys like "dynaResource.syn_jserv"
+        Split a field into its keys: dots separate them, outside brackets; a key in brackets is one
+        key, taken whole. E.g. "domains[{domain}].profile" is [("domains", False), ("{domain}", True),
+        ("profile", False)].
+
+        :return: [(key, in brackets)]
+        :raise ValueError: an empty key, unbalanced brackets, or a placeholder out of brackets
         '''
-        for k in path.split('.'):
+        ks, i, n = [], 0, len(path)
+        expect_key = True
+        while i < n:
+            c = path[i]
+            if c == '[':
+                j = path.find(']', i + 1)
+                if j < 0 or j == i + 1 or '[' in path[i + 1:j]:
+                    raise ValueError(f'{path}: a key in brackets must be [key]')
+                ks.append((path[i + 1:j], True))
+                i = j + 1
+                expect_key = False
+            elif c == '.':
+                if expect_key:
+                    raise ValueError(f'{path}: an empty key')
+                i += 1
+                expect_key = True
+                if i == n:
+                    raise ValueError(f'{path}: an empty key')
+            elif c == ']':
+                raise ValueError(f'{path}: "]" without "["')
+            else:
+                if not expect_key:
+                    raise ValueError(f'{path}: a key must follow "." or be in brackets')
+                j = i
+                while j < n and path[j] not in '.[]':
+                    j += 1
+                k = path[i:j]
+                if '{' in k or '}' in k:
+                    raise ValueError(f'{path}: a placeholder must be in brackets, [{{field}}]')
+                ks.append((k, False))
+                i = j
+                expect_key = False
+        if not ks:
+            raise ValueError(f'{path}: an empty key')
+        return ks
+
+    @staticmethod
+    def resolve(path: str, installed: dict) -> Tuple[Optional[List[str]], Optional[str]]:
+        '''
+        Fill the placeholders of a field, with the installed file's values.
+
+        :return: (the keys, None), or (None, the placeholder of no value, or a blank one)
+        '''
+        resolved = []
+        for k, bracketed in ConfigPicks.keys(path):
+            if bracketed:
+                for ph in ConfigPicks._placeholder.findall(k):
+                    found, v = ConfigPicks.get(installed, ph)
+                    if not found or v is None or isinstance(v, (dict, list)) or str(v).strip() == '':
+                        return None, ph
+                    k = k.replace('{' + ph + '}', str(v))
+            resolved.append(k)
+        return resolved, None
+
+    @staticmethod
+    def _keys_of(path) -> List[str]:
+        if isinstance(path, list):
+            return path
+        ks = ConfigPicks.keys(path)
+        if any(b and ConfigPicks._placeholder.search(k) for k, b in ks):
+            raise ValueError(f'{path}: resolve() the placeholders first')
+        return [k for k, _ in ks]
+
+    @staticmethod
+    def get(obj, path) -> Tuple[bool, Any]:
+        '''
+        :param path: a field, a path of keys like "dynaResource.syn_jserv" or "domains[my.domain].uid",
+        or its keys, e.g. of resolve()
+        :return: (found, value)
+        '''
+        for k in ConfigPicks._keys_of(path):
             if not isinstance(obj, dict) or k not in obj:
                 return False, None
             obj = obj[k]
         return True, obj
 
     @staticmethod
-    def set(obj: dict, path: str, v):
-        ''' Set a field, a path of keys; a missing object on the path is created. '''
-        keys = path.split('.')
+    def set(obj: dict, path, v):
+        ''' Set a field, a path of keys or its keys; a missing object on the path is created. '''
+        keys = ConfigPicks._keys_of(path)
         for k in keys[:-1]:
             if not isinstance(obj.get(k), dict):
                 obj[k] = {}
@@ -120,18 +214,26 @@ class ConfigPicks:
         for field, names in fields.items():
             name, found, v = None, False, None
             for name in names:
-                found, v = ConfigPicks.get(installed, name)
+                nkeys, _ = ConfigPicks.resolve(name, installed)
+                if nkeys is None:
+                    continue
+                found, v = ConfigPicks.get(installed, nkeys)
                 if found:
                     break
             if not found:
                 continue
 
-            has, t = ConfigPicks.get(template, field)
+            fkeys, ph = ConfigPicks.resolve(field, installed)
+            if fkeys is None:
+                skipped.append(f'{name} (no value of {ph} for {field})')
+                continue
+
+            has, t = ConfigPicks.get(template, fkeys)
             if has and t is not None and ConfigPicks.kind(v) != ConfigPicks.kind(t):
                 skipped.append(f'{name} (yours is {ConfigPicks.kind(v)}, now {ConfigPicks.kind(t)})')
                 continue
 
-            ConfigPicks.set(cfg, field, copy.deepcopy(v))
+            ConfigPicks.set(cfg, fkeys, copy.deepcopy(v))
             kept.append(field if name == field else f'{field} (was {name})')
         return cfg, kept, skipped
 

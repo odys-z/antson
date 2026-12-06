@@ -15,7 +15,7 @@ import unittest
 sys.path.insert(0, 'src')
 
 from anson.io.odysz.anson import Anson
-from semanticshare.io.oz.syn.pkgresource import PkgResources
+from semanticshare.io.oz.syn.pkgresource import PkgResources, ConfigPicks
 from semanticshare.io.odysz.semantic.jserv import WebConfig
 from semanticshare.io.oz.srv import WebAssets
 from semanticshare.io.oz import srv
@@ -178,6 +178,60 @@ class UpgradeTest(unittest.TestCase):
             self.assertEqual([['io.oz.srv.WebAssetsHandler'], ['io.oz.srv.JservLocalHandler', 'private/host.json']],
                              saved['startHandlers'])
             self.assertEqual(8901, saved['port'])
+
+
+    def testPickIntoMap(self):
+        '''
+        The desktop's flat device moves into domains, under the installed domain, a key with dots;
+        domain and synode_id keep their names.
+        '''
+        fields = {'domain'   : ['domain'],
+                  'synode_id': ['synode_id'],
+                  'domains'  : ['domains'],
+                  'domains[{domain}].profile.device.id': ['device']}
+        ConfigPicks.check({'desktop/settings/app-settings.json': fields})
+
+        template = {'type': 'io.oz.anclient.app.DesktopSettings',
+                    'domain': '', 'synode_id': '', 'domains': {}, 'wsport': 8700}
+        installed = {'type': 'io.oz.anclient.app.DesktopSettings',
+                     'domain': 'zsu.dev', 'synode_id': 'X29', 'device': 'X290001', 'wsport': 8701}
+
+        cfg, kept, skipped = ConfigPicks.pick(template, installed, fields)
+        self.assertEqual('zsu.dev', cfg['domain'])
+        self.assertEqual('X29', cfg['synode_id'])
+        self.assertEqual({'zsu.dev': {'profile': {'device': {'id': 'X290001'}}}}, cfg['domains'])
+        self.assertEqual(8700, cfg['wsport'])            # not picked: the template's
+        self.assertNotIn('device', cfg)                    # not in the template: dropped
+        self.assertIn('domains[{domain}].profile.device.id (was device)', kept)
+        self.assertEqual([], skipped)
+
+        # an upgraded file again: domains is picked whole, and the map's device too, the same
+        again, kept, skipped = ConfigPicks.pick(template, cfg, fields)
+        self.assertEqual(cfg['domains'], again['domains'])
+
+        # a blank domain: the device is not picked, and listed as not taken
+        cfg, kept, skipped = ConfigPicks.pick(template, dict(installed, domain=' '), fields)
+        self.assertEqual({}, cfg['domains'])
+        self.assertEqual(['device (no value of domain for domains[{domain}].profile.device.id)'], skipped)
+
+        # reading from a map: a name with a placeholder
+        cfg, kept, _ = ConfigPicks.pick({'uid': ''}, {'domain': 'a.b', 'domains': {'a.b': {'uid': 'ody'}}},
+                                        {'uid': ['domains[{domain}].uid']})
+        self.assertEqual('ody', cfg['uid'])
+
+    def testPickPaths(self):
+        self.assertEqual([('domains', False), ('{domain}', True), ('profile', False), ('id', False)],
+                         ConfigPicks.keys('domains[{domain}].profile.id'))
+        self.assertEqual([('a', False), ('x.y', True), ('b', True)], ConfigPicks.keys('a[x.y][b]'))
+        self.assertEqual(['dynaResource', 'syn_jserv'],
+                         ConfigPicks.resolve('dynaResource.syn_jserv', {})[0])
+        for bad in ['domains.{domain}.id', 'a..b', 'a.', '.a', 'a[]', 'a[b', 'a]b', 'a[b]c', '']:
+            with self.assertRaises(ValueError, msg=bad):
+                ConfigPicks.keys(bad)
+        with self.assertRaises(ValueError):
+            ConfigPicks.check({'f.json': {'domains.{domain}.id': ['device']}})
+        with self.assertRaises(ValueError):    # a placeholder must be resolved before get()
+            ConfigPicks.get({}, 'domains[{domain}]')
 
 
 if __name__ == '__main__':

@@ -4,9 +4,13 @@
 """
 
 import os
+import sys
 import unittest
 
 from anson.io.odysz.common import Utils
+
+# the working copy, not an installed semanticshare: before any test imports it
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))
 
 def run_script(script_path):
     python = 'py' if Utils.iswindows() else 'python3'
