@@ -18,6 +18,7 @@ class DesktopSettings (AnclientSettings):
     wshost: str
     wsport: int
     wstimeout: int
+    devname: str      # JSON-PICKING-0.8.4 desktop/settings/app-settings.json#devname
 
     def __init__(self):
         super().__init__()
