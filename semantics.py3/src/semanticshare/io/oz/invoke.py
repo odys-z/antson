@@ -83,6 +83,22 @@ class DeployInfo(Anson):
 
     def __init__(self):
         super().__init__()
+        self.mirror_path = None
+        self.central_iport = None
+        self.central_path = None
+        self.central_pswd = None
+        self.web_port = None
+        self.jserv_port = None
+        self.ws_port = None
+        self.market = None
+        self.market_id = None
+        self.orgid = None
+        self.dom_nodes = None
+        self.syn_admin_pswd = None
+        self.admin = None
+        self.domain_token = None
+        self.langs = None
+        self.root_key = None
         self.ui = 'ui_form.py'
         self.lang = 'en'
         self.centralUid = 'github'
@@ -99,6 +115,7 @@ class BashCmd(Anson):
 
     def __init__(self, cmd: str = ''):
         super().__init__()
+        self.remarks = None
         self.vars = {}
         self.cmd = cmd
 
@@ -116,6 +133,10 @@ class ScpCmd(Anson):
 
     def __init__(self):
         super().__init__()
+        self.host = None
+        self.user = None
+        self.remote_dir = None
+        self.pswd = None
         self.port = 22
 
 @dataclass
@@ -517,6 +538,29 @@ class SynodeTask(Anson):
 
     def __init__(self):
         super().__init__()
+        self.version = None
+        self.ver_synodepy3 = None
+        self.apk_ver = None
+        self.html_jar_v = None
+        self.web_ver = None
+        self.desktop_ver = None
+        self.ipcagent_ver = None
+        self.web_inf_dir = None
+        self.jre_release = None
+        self.jre_name = None
+        self.java_home = None
+        self.host_json = None
+        self.vol_files = None
+        self.vol_resource = None
+        self.registry_dir = None
+        self.android_dir = None
+        self.ipcagent_dir = None
+        self.desktop_dir = None
+        self.central_dir = None
+        self.deploy = None
+        self.build_zip = None
+        self.deploy_cmds = None
+        self.deploy_scps = None
         self.backings = {}
         self.upgrade_from = {}
         self.github = '../..'
@@ -862,7 +906,7 @@ class SynodeTask(Anson):
             Utils.warn("*** ERROR *** dest_zip is empty. Nothing to push with scp.")
             return
             
-        if not hasattr(self, 'deploy_scps'):
+        if not hasattr(self, 'deploy_scps') or self.deploy_scps is None:
             print('No post SCPs configured.')
             return
 

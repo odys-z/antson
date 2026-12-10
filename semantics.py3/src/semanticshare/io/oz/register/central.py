@@ -15,3 +15,10 @@ class CentralSettings(Anson):
     
     def __init__(self):
         super().__init__()
+        self.market = None
+        self.vol_name = None
+        self.volume = None
+        self.port = None
+        self.conn = None
+        self.startHandler = None
+        self.rootkey = None

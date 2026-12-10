@@ -167,6 +167,15 @@ class AppSettings(Anson):
 
     def __init__(self):
         super().__init__()
+        self.market_id = None
+        self.market_name = None
+        self.rootkey = None
+        self.installkey = None
+        self.volume = None
+        self.vol_name = None
+        self.localIp = None
+        self.jservs = None
+        self.connIdleSnds = None
         self.regiserv = None
         self.port = 8964
         self.webport = 8900

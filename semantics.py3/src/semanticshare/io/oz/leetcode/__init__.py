@@ -16,6 +16,10 @@ class TestDatum(Anson):
 
     def __init__(self, name: str=''):
         super().__init__()
+        self.nums = None
+        self.i_v = None
+        self.str_v = None
+        self.expect = None
         self.name = name
 
 @dataclass
@@ -28,4 +32,6 @@ class TestData(Anson):
 
     def __init__(self):
         super().__init__()
+        self.title = None
+        self.cases = None
 

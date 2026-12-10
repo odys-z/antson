@@ -83,44 +83,6 @@ In main.py, call
     from semanticshare.your.package import Your_class
 ```
 
-# Issues
-
-- Printing Anson subclasses with non-default field without value initialization will result in errors
-
-If SynOrg.parent is defined as
-
-```
-class SynOrg(Anson)
-    parent: str
-
-    def __init__(self):
-        super().__init__()
-
-```
-
-```
-org = Anson.from_file(...)
-print (org)
-
-Error
-Traceback (most recent call last):
-  File "/home/antson/py3/test/testYellowPages.py", line 18, in testAnregistry
-    print(diction)
-  File "/usr/lib/python3.12/dataclasses.py", line 262, in wrapper
-    result = user_function(self)
-             ^^^^^^^^^^^^^^^^^^^
-  File "<string>", line 3, in __repr__
-  File "/usr/lib/python3.12/dataclasses.py", line 262, in wrapper
-    result = user_function(self)
-             ^^^^^^^^^^^^^^^^^^^
-  File "<string>", line 3, in __repr__
-  File "/usr/lib/python3.12/dataclasses.py", line 262, in wrapper
-    result = user_function(self)
-             ^^^^^^^^^^^^^^^^^^^
-  File "<string>", line 3, in __repr__
-AttributeError: 'SynOrg' object has no attribute 'parent'
-```
-
 # References
 
 - https://packaging.python.org/en/latest/tutorials/packaging-projects/

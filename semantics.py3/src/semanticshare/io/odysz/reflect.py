@@ -19,7 +19,7 @@ semantypes = {
 @dataclass
 class Semantics(Anson):
     def __init__(self):
-        pass
+        super().__init__()
 
 Semantype = Literal['()', '=', 'ini']
 
@@ -32,6 +32,7 @@ class SemanExpr(Semantics):
 
     def __init__(self, **kwargs):
         super().__init__()
+        self.expect_result = None
         self.stype = kwargs.get('stype', '')
         self.args = kwargs.get('args', [])
         self.semantics = kwargs.get('semantics', [])
@@ -348,6 +349,8 @@ class AnsonJavaEnumAst(AnsonAst):
 
     def __init__(self):
         super().__init__()
+        self.decode = None
+        self.encode = None
 
 
 @dataclass
@@ -366,6 +369,7 @@ class AnsonMsgAst(AnsonAst):
 
     def __init__(self):
         super().__init__()
+        self.msg = None
         self.A = {}
 
     def body(self):
@@ -446,6 +450,7 @@ class PeerSettings(Anson):
 
     def __init__(self):
         super().__init__()
+        self.ansons = None
         self.tier_name = None
         self.ast_folder = 'ast'
         self.ansonMsg   = 'io.odysz.semantic.jprotocol.AnsonMsg'

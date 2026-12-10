@@ -8,6 +8,7 @@ from dataclasses import dataclass, Field, field
 from pathlib import Path
 
 import json
+import reprlib
 from enum import Enum
 from importlib.util import find_spec
 from numbers import Number
@@ -246,6 +247,31 @@ class Anson(dict):
         self.__type__ = f'{t.__module__}.{t.__name__}'
         self.comments = ''
 
+    def __init_subclass__(cls, **kwargs):
+        '''
+        Install the safe __repr__() in each subclass before @dataclass processes it.
+        @dataclass won't overwrite a __repr__ already in the class's own __dict__,
+        so the generated one, which crashes on declared but unassigned fields, is not used.
+        A __repr__() written in the subclass body is kept.
+        '''
+        super().__init_subclass__(**kwargs)
+        if '__repr__' not in cls.__dict__:
+            cls.__repr__ = Anson.__repr__
+
+    @reprlib.recursive_repr()
+    def __repr__(self):
+        '''
+        Like the dataclass generated __repr__(), but a declared field never assigned
+        (no default, not set in __init__() nor by the json) is shown as <unset>, instead of
+        raising AttributeError. hasattr() on such a field is still False.
+        (issue: printing Anson subclasses with unassigned non-default fields)
+        '''
+        fds = getattr(type(self), '__dataclass_fields__', {})
+        props = ', '.join(
+            f'{k}={getattr(self, k)!r}' if hasattr(self, k) else f'{k}=<unset>'
+            for k, f in fds.items() if f.repr)
+        return f'{type(self).__qualname__}({props})'
+
     def __setitem__(self, key, value):
         self.__dict__[key] = value
 
@@ -323,8 +349,9 @@ class Anson(dict):
         ===
         1. It is important to declare all the user classes the subclasses or Anson,
            and with a '@dataclass' annotation.
-        2. If print() an instance of Anson, use anson.py3/utils.log() for safety,
-           by which the fields declared but not created where not causing crashes.
+        2. Fields valued None are not written (no "key": null), and a json null, or a missing
+           key, is read back as None, if __init__() initializes all the non-default fields.
+           Fields never assigned are printed as <unset> by Anson.__repr__().
 
         :param beautify: 
         :return: 
@@ -370,12 +397,16 @@ class Anson(dict):
                 if fmeta and (fmeta.get('ignore') == True or fmeta.get('ignoreTo') == True):
                     continue
 
+                # None (or an unassigned dataclass Field) is not written: no "key": null.
+                # Deserializing a missing key, or a json null, leaves / sets the field None.
+                if v is None or isinstance(v, Field):
+                    continue
+
                 if has_prvious: s += ',\n' if beautify else ','
 
                 s += f'{" " * (ind * 2 + 2)}"{k}": ' if beautify else f'"{k}": '
 
-                s += 'null' if v is None or isinstance(v, Field) \
-                    else Anson.toValue_(v, ind, beautify)
+                s += Anson.toValue_(v, ind, beautify)
                     # else f'"{v}"' if vt.isStr \
                     # else v.toBlock_(ind + 1, beautify, myfds[k].antype) if vt.isAnson \
                     # else f'"{v.name}"' if vt.isEnm \

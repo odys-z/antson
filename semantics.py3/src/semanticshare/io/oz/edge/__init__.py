@@ -16,6 +16,8 @@ class Proxy(Anson):
 
     def __init__(self):
         super().__init__()
+        self.http = None
+        self.https = None
 
 @dataclass
 class JRERelease(Anson):
@@ -51,6 +53,9 @@ class Temurin17Release(JRERelease):
 
     def __init__(self):
         super().__init__()
+        self.date = None
+        self.src = None
+        self.path = None
         self.resources = []
         self.mirroring = []
         self.backup = []

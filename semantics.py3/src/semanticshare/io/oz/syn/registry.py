@@ -34,6 +34,7 @@ class SynOrg(Anson):
 
     def __init__(self, orgtype:str='', orgid:str='', orgname:str='', webroot:str='', homepage:str='', albumid=''):
         super().__init__()
+        self.meta = None
         self.parent = None
         self.fullpath = ""
         self.orgId = orgid
@@ -78,6 +79,9 @@ class SynodeConfig(Anson):
                  synconn:str=None, sysconn:str=None, admin:str='admin',
                  org:SynOrg=None, peers:List=None, mode:str=None):
         super().__init__()
+        self.debug = None
+        self.chsize = None
+        self.syncIns = None
         self.synconn = synconn
         self.sysconn = sysconn
         self.domain  = domain
@@ -137,6 +141,7 @@ class AnRegistry(Anson):
 
     def __init__(self):
         super().__init__()
+        self.json = None
         self.config = cast('SynodeConfig', None)
         self.synusers = []
         # self.json = cast(str, None)
@@ -221,6 +226,8 @@ class RegistReq(AnsonBody):
 
     def __init__(self, act: str=None, market:str=None):
         super().__init__()
+        self.myjserv = None
+        self.myProtocolPath = None
         self.market = market
         self.a = act
         self.diction = None

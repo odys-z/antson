@@ -46,6 +46,8 @@ class Synode(Anson):
 
     def __init__(self):
         super().__init__()
+        self.oper = None
+        self.optime = None
         self.jserv = None
         self.org = None
         self.synid = None
@@ -70,6 +72,8 @@ class SyncUser(Anson):
 
     def __init__(self, userId=None, userName=None, pswd=None, orgid=None):
         super().__init__()
+        self.iv = None
+        self.domain = None
         self.org = orgid
         self.userId = userId
         self.userName = userName

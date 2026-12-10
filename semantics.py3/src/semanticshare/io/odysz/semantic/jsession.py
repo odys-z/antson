@@ -121,6 +121,10 @@ class JUser(SemanticObject):
 
     def __init__(self, uid: str, pswd: str, username: str=None):
         super().__init__()
+        self.ssid = None
+        self.org = None
+        self.role = None
+        self.iv = None
         self.uid = uid
         self.pswd = pswd
         self.uname = username

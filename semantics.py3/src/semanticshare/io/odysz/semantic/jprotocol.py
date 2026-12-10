@@ -42,6 +42,8 @@ class AnsonHeader(Anson):
 
     def __init__(self, ssid = None, uid = None, token = None):
         super().__init__()
+        self.iv64 = None
+        self.usrAct = None
         self.ssid = ssid
         self.uid = uid
         self.ssToken = token
@@ -93,6 +95,14 @@ class AnsonBody(Anson):
 
     def __init__(self, parent = None):
         super().__init__()
+        self.a = None
+        self.rs = None
+        self.m = None
+        self.map = None
+        self.opts = None
+        self.addr = None
+        self.version = None
+        self.seq = None
         self.uri = None
         self.parent = parent
 
@@ -122,6 +132,12 @@ class AnsonMsg(Anson):
 
     def __init__(self, p: Enum = None):
         super().__init__()
+        self.header = None
+        self.code = None
+        self.opts = None
+        self.addr = None
+        self.seq = None
+        self.version = None
         self.port = p
         self.body: List[AnsonBody] = []
 

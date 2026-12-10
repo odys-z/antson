@@ -22,6 +22,19 @@ class DesktopSettings (AnclientSettings):
 
     def __init__(self):
         super().__init__()
+        self.market_name = None
+        self.org = None
+        self.org_name = None
+        self.java_path = None
+        self.wsagent_jar = None
+        self.synode_id = None
+        self.synode_vol = None
+        self.synode_jserv = None
+        self.album_web = None
+        self.wshost = None
+        self.wsport = None
+        self.wstimeout = None
+        self.devname = None
 
 
 @dataclass
@@ -35,6 +48,9 @@ class UIResources(Anson):
 
     def __init__(self):
         super().__init__()
+        self.iso = None
+        self.lang = None
+        self.credits = None
         self.ui = 'ui_form.py'
         self.langs = dict()
 
@@ -75,3 +91,11 @@ class DesknownPaths(Anson):
 
     def __init__(self):
         super().__init__()
+        self.home = None
+        self.desktop = None
+        self.desktop_settings = None
+        self.download = None
+        self.documents = None
+        self.pictures = None
+        self.music = None
+        self.video = None

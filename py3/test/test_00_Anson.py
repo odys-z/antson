@@ -53,10 +53,7 @@ class DataClassTest(unittest.TestCase):
   "type": "test.test_00_Anson.MyDataClass",
   "extra": {
     "type": "test.testier.extra.ExtraData",
-    "s": null,
-    "i": 0,
-    "l": null,
-    "d": null
+    "i": 0
   },
   "name": "zz",
   "age": 12,
@@ -69,10 +66,7 @@ class DataClassTest(unittest.TestCase):
   "type": "test.test_00_Anson.MyDataClass",
   "extra": {
     "type": "test.testier.extra.ExtraData",
-    "s": null,
-    "i": 0,
-    "l": null,
-    "d": null
+    "i": 0
   },
   "name": "yy",
   "age": 13,
@@ -104,12 +98,13 @@ class DataClassTest(unittest.TestCase):
         self.assertEqual('zz', her.name)
         self.assertEqual(MyDataClass, type(her))
         self.assertFalse(her.incumbent)
+        # json null deserializes to None, and None is not serialized (no "s": null)
+        self.assertIsNone(her.extra.s)
         # print(her.toBlock())
         self.assertEqual('''{
   "type": "test.test_00_Anson.MyDataClass",
   "extra": {
     "type": "test.testier.extra.ExtraData",
-    "s": null,
     "i": 0,
     "l": ["a", 2],
     "d": {}
