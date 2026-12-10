@@ -119,17 +119,6 @@ class ScpCmd(Anson):
         self.port = 22
 
 @dataclass
-class LandingSite(Anson):
-    redirector: str
-    re_links  : str
-    remot_path: str
-    dist_path : str
-    post_scp  : ScpCmd
-
-    def __init__(self):
-        super().__init__()
-
-@dataclass
 class GhRelease(Anson):
     '''
     The GitHub release the built packages are uploaded to with gh (GitHub CLI), see SynodeTask.gh_upload().
@@ -368,8 +357,6 @@ class TaskCredentials():
 
 task_credentials: TaskCredentials = TaskCredentials()
 
-_temp_ = 'temp'
-
 link_json = 'link-json'
 '''
 gitprjs key of a linked json file, whose gitprjs are included, e.g. {"link-json": "./tasks.0.8.0.json"}.
@@ -508,8 +495,6 @@ class SynodeTask(Anson):
     '''
     deploy_cmds: List[BashCmd]
     deploy_scps: List[ScpCmd]
-
-    landings: List[LandingSite]
 
     github_release: GhRelease
     '''
@@ -963,95 +948,10 @@ class SynodeTask(Anson):
             with SCPClient(ssh.get_transport(), progress=report_scporg) as scp:
                 scp.put(local_path, remote_path=norm_dir)
 
-    def scp_pull(self, target: str, cmd: ScpCmd) -> Union[dict, None]:
-        try:
-            from paramiko import SSHClient
-            from scp import SCPClient, SCPException
-        except ImportError as e:
-            print('ERROR', e)
-            print('Please install paramiko and scp packages to enable SCP post build:')
-            print('pip install paramiko scp')
-            return None
-
-        def report_scporg(filename, size, sent):
-            percent_complete = float(sent) / float(size) * 100
-            print(f'Downloading {filename}: {percent_complete:.2f}%', end='\r')
-        
-        if sys.version_info.major < 3 or sys.version_info.minor < 10:
-            print('SCP post command requires Python 3.10 or above. Use tasks.json/deploy_cmds for this task,\n'
-                    f'"deploy_cmds"   : ["scp build-0.7.7/{{zip_name}} [s{cmd.user}@{cmd.host}:{cmd.remote_dir}]"]\n'
-                    '# Google AI sys it is widely reported that Python 3.9 has issues with scp packages.')
-            return None
-
-        print(f'[SCP] {self.get_distzip()} <- {cmd.user}@{cmd.host}:{cmd.remote_dir} ...')
-        password = task_credentials.find_pswd(cmd)
-
-        with SSHClient() as ssh:
-            ssh.load_system_host_keys()
-            ssh.connect(cmd.host, port=cmd.port, username=cmd.user, password=password)
-
-            with SCPClient(ssh.get_transport(), progress=report_scporg) as scp:
-                if not os.path.isdir(_temp_):
-                    os.mkdir(_temp_)
-
-                local_path = f'{_temp_}/{target}'
-                try:
-                    scp.get(local_path=local_path, remote_path=f'{cmd.remote_dir}/{target}')
-                except SCPException as e: 
-                    print(e)
-                    return None
-
-                with open(local_path, 'r') as file:
-                    return json.load(file)
-                
-        # return None
-
     def restore_backups(self):
         for backed, backing in self.backings.items():
             shutil.copy2(backing, backed)
-    
-    def publish_landings(self):
-        import json
 
-        if not hasattr(self, 'landings') or LangExt.len(self.landings) == 0:
-            return
-
-        if not os.path.exists(_temp_):
-            os.mkdir(_temp_)
-
-        for landing in self.landings:
-            # generate redirctor json
-            links_path = f'links-{self.deploy.market_id}-{self.deploy.orgid}.json'
-            redirector = {'redirect': links_path}
-
-            local_redir_p = f'{_temp_}/{landing.redirector}'
-            with open(local_redir_p, 'w') as f:
-                json.dump(redirector, f)
-
-            # download links.json
-            _images_ = 'images'
-            landing.post_scp.remote_dir = f'{landing.remot_path}/{landing.dist_path}'
-            links = self.scp_pull(links_path, landing.post_scp)
-            if links is not None:
-                imgs = links[_images_] if hasattr(links, _images_) else {}
-                imgs[self.jre_name] = f'{landing.dist_path}/{self.zip_name()}' # x64_windows = 'res/dist/synode-0.7.8-x64_windows-alpha-qqhome.zip'
-                links[_images_] = imgs 
-            else:
-                links = {}
-                links[_images_] = {self.jre_name: f'{landing.dist_path}/{self.zip_name()}'}
-
-            local_links_p = f'{_temp_}/{links_path}'
-            with open(local_links_p, 'w') as f:
-                json.dump(links, f)
-
-            # push lings.json, redirector.json
-            scpcmd = landing.post_scp
-            scpcmd.remote_dir = landing.remot_path
-            self.scp_push(local_path=local_redir_p, cmd=landing.post_scp)
-            self.scp_push(local_path=local_links_p, cmd=landing.post_scp)
-            
-            scpcmd.remote_dir = f'{landing.remot_path}/{landing.dist_path}'
-            self.scp_push(local_path=self.get_distzip(), cmd=landing.post_scp)
 
 @dataclass
 class CentralTask(Anson):
