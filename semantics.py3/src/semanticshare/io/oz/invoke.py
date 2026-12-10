@@ -429,6 +429,13 @@ class SynodeTask(Anson):
     @since semantics.py3 0.6.16
     '''
     apk_ver: str
+    build_android: bool
+    '''
+    Build and release the apk (album-android): jserv-album tasks.py builds and packs it, and dist_assets()
+    lists it (pushed by run-scps, uploaded by gh_upload()). Default false; tasks.py --android turns it on
+    for one run.
+    @since semantics.py3 0.6.28
+    '''
     html_jar_v: str
     web_ver: str
     desktop_ver: str
@@ -534,6 +541,7 @@ class SynodeTask(Anson):
         self.package_dir = f'build-{self.version if hasattr(self, "version") and not LangExt.isblank(self.version) else "1.0.0"}'
         self.github_release = GhRelease()
         self.shortcuts = ShortcutConfig()
+        self.build_android = True
 
     def synodepy3_ver(self) -> str:
         '''
@@ -676,9 +684,13 @@ class SynodeTask(Anson):
         '''
         The packages package() makes in package_dir, the folder of the final results (the clean task
         runs first, so only one version is there), pushed by tasks.py run_scps() and uploaded by gh_upload().
+        The apk only if build_android: an apk left in package_dir by an earlier build is not pushed or uploaded.
         @since semantics.py3 0.6.17
         '''
-        files = [Path(self.get_distzip()), Path(self.package_dir) / self.get_apk_name()]
+        files = [Path(self.get_distzip())]
+        if self.build_android:
+            files.append(Path(self.package_dir) / self.get_apk_name())
+
         if os.name == 'nt':  # not posix 0.8.0
             files.append(Path(self.package_dir) / self.deskzip_name())  # package() copies get_deskapp_zip() here
             files.append(self.get_upgrader())  # since 0.6.26, Linux: synode.py3 from PyPI
