@@ -38,7 +38,7 @@ class YellowPagesTests(unittest.TestCase):
         self.assertEqual(2, len(diction.config.peers))
         self.assertEqual(Synode, type(diction.config.peers[0]))
         self.assertEqual(0, diction.config.peers[0].nyq)
-        # print(diction.toBlock())
+        # print(diction.toBlock()) print(diction) # ISSUE of SynOrg.parent not inited in __init__() used by <string> __repr__. So, SynOrg.parent is nothing here.
         self.assertEqual('''{
   "type": "io.oz.syn.AnRegistry",
   "config": {
