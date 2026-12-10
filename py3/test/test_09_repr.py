@@ -47,7 +47,7 @@ class ReprTest(unittest.TestCase):
         self.assertEqual(s, str(h))
 
         # requires anson.py3 0.6.15
-        self.assertFalse(hasattr(h.org, 'parent'))
+        self.assertIsNone(h.org.parent)
         self.assertNotIn('parent', h.toBlock())
 
     def testSubclassRepr(self):
