@@ -12,7 +12,7 @@ class GenEchomsgTest(TestCase):
         testpath = Path('test')
         settings = cast(PeerSettings, Anson.from_file('test/t_02-settings.json'))
 
-        from semantier_gen.io.oz.semanticpeer.generator2 import gen_peers
+        from semantier_gen.__main__ import gen_peers
         gen_peers(settings, testpath)
 
         with (open(testpath / 'expect/t_02_semantier.hpp', 'r') as e,

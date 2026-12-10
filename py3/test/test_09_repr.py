@@ -1,5 +1,6 @@
 import unittest
 from dataclasses import dataclass
+from typing import cast
 
 from anson.io.odysz.anson import Anson
 
@@ -11,6 +12,7 @@ class T_SynOrg(Anson):
 
     def __init__(self):
         super().__init__()
+        self.parent = cast(str, None)
 
 
 @dataclass
@@ -19,6 +21,7 @@ class T_OrgHolder(Anson):
 
     def __init__(self):
         super().__init__()
+        self.org = cast(T_SynOrg, None)
 
 
 @dataclass
@@ -39,11 +42,11 @@ class ReprTest(unittest.TestCase):
         h.org.orgId = 'o1'
 
         s = repr(h)  # used to raise AttributeError: no attribute 'parent'
-        self.assertIn("parent=<unset>", s)
+        self.assertIn(", parent=None,", s)
         self.assertIn("orgId='o1'", s)
         self.assertEqual(s, str(h))
 
-        # unassigned fields are still absent, and still not serialized
+        # requires anson.py3 0.6.15
         self.assertFalse(hasattr(h.org, 'parent'))
         self.assertNotIn('parent', h.toBlock())
 

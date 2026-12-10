@@ -19,7 +19,7 @@ class AnnotationTest(unittest.TestCase):
                         + '  "https": false,\n'
                         + '  "ip": "io.github.odys-z",\n'
                         + '  "port": 8888,\n'
-                        + '  "subpaths": ["central-alpha"],\n'
+                        + '  "subpaths": [],\n'
                         + '  "jservtime": "1911-10-10"\n'
                         + '}')
 

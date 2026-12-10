@@ -2,6 +2,14 @@ import unittest
 from typing import cast
 
 from T06B import T06B
+'''
+    Install T06B:
+    cd test/T06B
+    python -m build
+    pip install dist/T06B-...whl
+    [Optional in pycharm], File → Invalidate Caches → Invalidate and Restart.
+    [Optional in pycharm], mark test/T06B-pyprj/src as test source root]
+'''
 from semanticshare.io.oz.jserv.docs.syn.singleton import AppSettings
 
 from anson.io.odysz.anson import Anson
