@@ -448,6 +448,7 @@ class SynodeTask(Anson):
     web_ver: str
     desktop_ver: str
     ipcagent_ver: str
+    upportal_ver: str
 
     upgrade_from: dict
     '''
