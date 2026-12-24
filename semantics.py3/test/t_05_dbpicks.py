@@ -72,6 +72,16 @@ class DbPicksTest(unittest.TestCase):
         for it in p.picks + p.inits:
             self.assertTrue(it.mark.startswith(dbpicks.mark_prefix), it.mark)
 
+    def test_conv(self):
+        p = DbPicks.load(write(self.dir / 'conv-picks.json', '''{
+  "type": "io.oz.syn.dbpicks.DbPicks",
+  "picks": [
+    { "type": "io.oz.syn.dbpicks.DbPick",
+      "mark": "DB-PICKING-0.8.5 t.uri", "tabl": "t", "col": "uri", "conv": "volume-uri" } ]
+}'''))
+        self.assertEqual('volume-uri', p.pick('t', 'uri').conv)
+        self.assertIsNone(DbPick('DB-PICKING-0.8.2 t.a', 't', 'a').conv)
+
     def test_marks(self):
         src = self.dir / 'repo' / 'Meta.java'
         src.parent.mkdir()

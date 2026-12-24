@@ -94,9 +94,14 @@ class DbPick(Anson):
     '''default of a new column, a string constant; None: the DDL's'''
     when: DbLogic
     '''the condition on the old table's row for dflt; None: every row. Rows not matching take null.'''
+    conv: str
+    '''
+    how the picked values are converted, None: not converted; "volume-uri": an absolute path in the volume
+    into a uri, /vol/ody/a.zip -> $VOLUME_HOME/ody/a.zip (since 0.6.29)
+    '''
 
     def __init__(self, mark: str = None, tabl: str = None, col: str = None, names: list = None,
-                 dflt: str = None, when: DbLogic = None):
+                 dflt: str = None, when: DbLogic = None, conv: str = None):
         super().__init__()
         self.mark = mark
         self.tabl = tabl
@@ -104,6 +109,7 @@ class DbPick(Anson):
         self.names = names
         self.dflt = dflt
         self.when = when
+        self.conv = conv
 
 
 @dataclass
