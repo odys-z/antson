@@ -46,6 +46,9 @@ class WebConfig(jserv.WebConfig):
     '''
     @deprecated package 0.8.3, io.odysz.semantic.jserv.WebConfig. For reading an earlier version's file.
     '''
+    # io.oz.srv's: a path without a type is written back with this type, which html-web <= 0.2.1 can load
+    paths: list[StaticResource]
+
     def __init__(self):
         super().__init__()
 
