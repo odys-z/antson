@@ -8,7 +8,8 @@ import re
 import shutil
 import sys
 import os
-from typing import Union, List, Optional
+import copy
+from typing import Dict, Union, List, Optional
 from pathlib import Path
 from invoke import Context
 
@@ -154,8 +155,8 @@ class GhRelease(Anson):
     '''
     tag: str
     '''
-    The release's tag, which is not mapped to the package version.
-    Blank: the repository's latest release (the newest published, not a prerelease or draft).
+    The release's tag, which is not mapped to the package version. Required if repo is configured (since
+    0.6.29, blank was the latest release): gh_upload() deletes the old versions in the release.
     '''
 
     def __init__(self):
@@ -691,7 +692,7 @@ class SynodeTask(Anson):
 
     def get_upgrader(self) -> Path:
         '''
-        :return: package_dir / upgrader_name(), copied there by jserv-album tasks.py package()
+        :return: package_dir / upgrader_name(), one of dist_assets()
         @since semantics.py3 0.6.26
         '''
         return Path(self.package_dir) / self.upgrader_name()
@@ -710,21 +711,43 @@ class SynodeTask(Anson):
         '''
         return Path(self.git_prj('album-android')) / 'app' / 'build' / 'outputs' / 'apk' / 'release' / 'app-release.apk'
 
-    def dist_assets(self) -> List[Path]:
+    def dist_assets(self) -> Dict[Path, Path]:
         '''
-        The packages package() makes in package_dir, the folder of the final results (the clean task
-        runs first, so only one version is there), pushed by tasks.py run_scps() and uploaded by gh_upload().
-        The apk only if build_android: an apk left in package_dir by an earlier build is not pushed or uploaded.
-        @since semantics.py3 0.6.17
+        The final results, the only list of them: each file in package_dir, and the built file it's made from.
+        Add a new final file here, and all the tasks have it: jserv-album tasks.py clean() removes them,
+        package() makes them, run_scps() pushes them, and gh_upload() uploads them.
+
+        The names are of this task's configuration. The apk only if build_android: an apk left in package_dir
+        by an earlier build is not pushed or uploaded.
+        :return: {final file: built file}, iterated as the final files. The synode package's built file is
+                 the temporary zip in the working folder, zip_name().
+        @since semantics.py3 0.6.17, a dict since 0.6.30
         '''
-        files = [Path(self.get_distzip())]
+        pkg = Path(self.package_dir)
+        assets = {Path(self.get_distzip()): Path(self.zip_name())}
         if self.build_android:
-            files.append(Path(self.package_dir) / self.get_apk_name())
+            assets[pkg / self.get_apk_name()] = self.get_gradleprj_apk()
 
         if os.name == 'nt':  # not posix 0.8.0
-            files.append(Path(self.package_dir) / self.deskzip_name())  # package() copies get_deskapp_zip() here
-            files.append(self.get_upgrader())  # since 0.6.26, Linux: synode.py3 from PyPI
-        return files
+            assets[pkg / self.deskzip_name()] = Path(self.get_deskapp_zip())
+            assets[self.get_upgrader()] = Path(self.git_prj('synode.py', 'dist', 'upgrade.exe'))  # since 0.6.26, Linux: synode.py3 from PyPI
+        return assets
+
+    def other_versions(self, asset: Path, names) -> List[str]:
+        '''
+        Find the other versions of a package, by the names this task gives its packages: dist_assets() of
+        a copy of the task, with any version.
+        :param asset: one of dist_assets()
+        :param names: file names, e.g. of a release's assets
+        :return: those named as asset but for the version, e.g. for synode-0.8.5-x64_windows-alpha-closed-test.zip,
+                 synode-0.8.3-x64_windows-alpha-closed-test.zip
+        @since semantics.py3 0.6.29
+        '''
+        anyver = copy.copy(self)
+        anyver.version = anyver.apk_ver = '{ver}'
+        named = dict(zip(self.dist_assets(), anyver.dist_assets()))[asset].name
+        rx = re.compile(re.escape(named).replace(re.escape('{ver}'), r'\d+(\.\d+)*'))
+        return [n for n in names if n != asset.name and rx.fullmatch(n)]
 
     @staticmethod
     def gh_proxy() -> tuple:
@@ -752,11 +775,9 @@ class SynodeTask(Anson):
     def gh_upload(self, dry_run: bool = False, no_proxy: bool = False) -> int:
         '''
         Upload dist_assets() to the GitHub release github_release, with gh (GitHub CLI, logged in with gh auth login).
-        An asset of the same name and sha256 digest is skipped. A changed one is replaced: the new file is
-        uploaded as "<name>.uploading" first (gh_upload_asset(), with the progress), and only then is the old
-        one deleted and the new one renamed, so a failed upload leaves the old asset in place.
-        Each uploaded asset is labelled "<name> @ <commit>", the git head of the working folder.
-        Assets of other versions in the release are not touched.
+        An asset of the same name and sha256 digest is skipped. A changed one is replaced:
+        - The new file is uploaded as "<name>.uploading" first, then is the old one deleted and the new one renamed.
+        - Once an asset is uploaded (or is there already), its other versions in the release are deleted (other_versions(), since 0.6.29).
         :param dry_run: only print the release and the plan
         :param no_proxy: connect directly, not looking for a proxy (gh_proxy()), and not passing $HTTPS_PROXY to gh
         :return: 0 if ok
@@ -766,7 +787,11 @@ class SynodeTask(Anson):
         if LangExt.isblank(rel.repo):
             Utils.warn('github_release.repo is not configured: the packages of this task json are not to be uploaded.\n'
                        'They carry its central password and root key; configure github_release only for a public release, e.g.\n'
-                       '    "github_release": {"type": "io.oz.invoke.GhRelease", "repo": "odys-z/semantic-jserv", "tag": ""}')
+                       '    "github_release": {"type": "io.oz.invoke.GhRelease", "repo": "odys-z/semantic-jserv", "tag": "portfolio-0.8"}')
+            return -1
+        if LangExt.isblank(rel.tag):
+            Utils.warn('github_release.tag is not configured. It is required, as the old versions in the release are deleted, '
+                       'e.g. "tag": "portfolio-0.8"')
             return -1
 
         import subprocess
@@ -798,7 +823,7 @@ class SynodeTask(Anson):
         print(r.stdout.splitlines()[0])  # e.g. gh version 2.81.0 (2026-09-30)
         print(f'Proxy: {proxy or "none"} ({proxy_from})')
 
-        api = f'repos/{rel.repo}/releases/' + ('latest' if LangExt.isblank(rel.tag) else f'tags/{rel.tag}')
+        api = f'repos/{rel.repo}/releases/tags/{rel.tag}'
         r = gh('api', api)
         if r.returncode != 0:
             Utils.warn('Release not found: {}\n{}', api, r.stderr)
@@ -819,6 +844,8 @@ class SynodeTask(Anson):
             action = 'same' if a and a.get('digest') == digest else 'replace' if a else 'new'
             plan.append((f, action))
             print(f'{action:<8} {f}')
+            for old in self.other_versions(f, remote):
+                print(f'{"delete":<8} {old}, once {f.name} is uploaded')
 
         if dry_run:
             return 0
@@ -837,8 +864,17 @@ class SynodeTask(Anson):
                 Utils.warn('gh {} failed:\n{}', ' '.join(args), r.stderr)
             return r.returncode == 0
 
+        def delete_olds(f: Path) -> bool:
+            for old in self.other_versions(f, remote):
+                print(f'Deleting {old} ...')
+                if not gh_ok('api', '-X', 'DELETE', f'{assets}/{remote[old]["id"]}'):
+                    return False
+            return True
+
         for f, action in plan:
             if action == 'same':
+                if not delete_olds(f):
+                    return -1
                 continue
             temp = f'{f.name}.uploading'
             if temp in remote and not gh_ok('api', '-X', 'DELETE', f'{assets}/{remote[temp]["id"]}'):
@@ -855,6 +891,8 @@ class SynodeTask(Anson):
                 return -1
             if not gh_ok('api', '-X', 'PATCH', f'{assets}/{asset["id"]}',
                          '-f', f'name={f.name}', '-f', f'label={f.name} @ {commit}'):
+                return -1
+            if not delete_olds(f):
                 return -1
 
         print(f'Uploaded to {release["html_url"]}')
